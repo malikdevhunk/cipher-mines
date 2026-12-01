@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import "@fhevm/hardhat-plugin";
 import "@nomicfoundation/hardhat-chai-matchers";
 import "@nomicfoundation/hardhat-ethers";
@@ -16,6 +18,32 @@ import "./tasks/CipherMines";
 
 const MNEMONIC: string = vars.get("MNEMONIC", "test test test test test test test test test test test junk");
 const INFURA_API_KEY: string = vars.get("INFURA_API_KEY", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz");
+const INFURA_PLACEHOLDER = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz";
+
+/** Prefer a dedicated key file (ZAMA_WALLET_KEY_FILE). Never log the contents. */
+function sepoliaAccounts(): { mnemonic: string; path: string; count: number } | string[] {
+  const keyFile = process.env.ZAMA_WALLET_KEY_FILE;
+  if (keyFile && existsSync(keyFile)) {
+    const raw = readFileSync(keyFile, "utf8").trim();
+    if (raw.includes(" ")) {
+      return { mnemonic: raw, path: "m/44'/60'/0'/0/", count: 1 };
+    }
+    if (raw.length >= 64) {
+      return [raw.startsWith("0x") ? raw : `0x${raw}`];
+    }
+  }
+  return {
+    mnemonic: MNEMONIC,
+    path: "m/44'/60'/0'/0/",
+    count: 10,
+  };
+}
+
+const SEPOLIA_RPC_URL =
+  process.env.SEPOLIA_RPC_URL ||
+  (INFURA_API_KEY && INFURA_API_KEY !== INFURA_PLACEHOLDER
+    ? `https://sepolia.infura.io/v3/${INFURA_API_KEY}`
+    : "https://ethereum-sepolia-rpc.publicnode.com");
 
 const config: HardhatUserConfig = {
   defaultNetwork: "hardhat",
@@ -49,13 +77,9 @@ const config: HardhatUserConfig = {
       url: "http://localhost:8545",
     },
     sepolia: {
-      accounts: {
-        mnemonic: MNEMONIC,
-        path: "m/44'/60'/0'/0/",
-        count: 10,
-      },
+      accounts: sepoliaAccounts(),
       chainId: 11155111,
-      url: `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      url: SEPOLIA_RPC_URL,
     },
   },
   paths: {
