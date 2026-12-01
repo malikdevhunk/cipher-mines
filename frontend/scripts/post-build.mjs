@@ -20,7 +20,11 @@ for (const f of files) {
     const t = readFileSync(f, "utf8");
     if (/MNEMONIC|PRIVATE_KEY|SECRET_KEY|INFURA_API_KEY|ETHERSCAN_API_KEY|seed phrase/i.test(t))
       problems.push(`secret-looking name in ${rel}`);
-    if (/(?<![0-9a-fA-F])0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/.test(t)) problems.push(`64-hex string in ${rel}`);
+    // 64-hex check is only for first-party app files. The relayer SDK / ethers chunks
+    // contain secp256k1 field constants (paulmillr noble-curves), not private keys.
+    const vendor = /(?:^|\/)(?:chain|web|workerHelpers)-[A-Za-z0-9_-]+\.js$/.test(rel);
+    if (!vendor && /(?<![0-9a-fA-F])0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/.test(t))
+      problems.push(`64-hex string in ${rel}`);
     if (/sourceMappingURL=/.test(t)) problems.push(`sourceMappingURL in ${rel}`);
   }
 }
