@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { Board, type Cell } from "./components/Board";
 import { Arrow, Check, Close, Lock, Mark, Spinner } from "./components/Icons";
 import { CELLS, CONTRACT_ADDRESS, EXPLORER, REPO_URL, RISKS, stepReward, type Risk } from "./config";
+import { expectedScoreAfterStep, formatCashOutLabel, formatRunningScore } from "./engine/score";
 import { createPracticeEngine } from "./engine/practice";
 import type { GameEngine, LeaderRow, LogLine, Settlement } from "./engine/types";
 import { useReducedMotion } from "./hooks";
@@ -81,6 +82,7 @@ export default function App() {
   const [sealing, setSealing] = useState(false);
   const [steps, setSteps] = useState(0);
   const [score, setScore] = useState(0);
+  const [decrypting, setDecrypting] = useState(false);
   const [boardHandle, setBoardHandle] = useState<string>();
   const [settlePhase, setSettlePhase] = useState<SettlePhase>(null);
   const [result, setResult] = useState<Settlement | null>(null);
@@ -143,6 +145,7 @@ export default function App() {
     setPhase("idle");
     setSteps(0);
     setScore(0);
+    setDecrypting(false);
     setResult(null);
     setOutcomes({});
     setBoardHandle(undefined);
@@ -194,13 +197,18 @@ export default function App() {
   async function open(i: number) {
     if (busy || phase !== "playing") return;
     setBusy(true);
+    setDecrypting(true);
     setError(null);
     setCells((c) => c.map((x, j) => (j === i ? { state: "pending" } : x)));
     try {
       const res = await engine.open(i);
-      setSteps((s) => s + 1);
+      const stepsAfter = steps + 1;
+      const trusted = expectedScoreAfterStep(score, risk, stepsAfter, res.hit);
+      // Never paint a lagged previous total if the engine somehow returns one.
+      const nextScore = res.score === trusted ? res.score : trusted;
+      setSteps(stepsAfter);
       setOutcomes((o) => ({ ...o, [i]: res.hit }));
-      setScore(res.score);
+      setScore(nextScore);
       if (res.hit) {
         setCells((c) => c.map((x, j) => (j === i ? { state: "hit" } : x)));
         setPhase("dead");
@@ -210,7 +218,7 @@ export default function App() {
         }
         push({ kind: "bad", text: `mine at ${cellName(i)} · score wiped` });
       } else {
-        const gained = stepReward(risk, steps + 1);
+        const gained = stepReward(risk, stepsAfter);
         setCells((c) => c.map((x, j) => (j === i ? { state: "safe", pts: gained } : x)));
         push({ kind: "ok", text: `safe at ${cellName(i)} · +${gained}` });
       }
@@ -218,6 +226,7 @@ export default function App() {
       setCells((c) => c.map((x, j) => (j === i ? { state: "sealed" } : x)));
       fail(e, () => open(i));
     } finally {
+      setDecrypting(false);
       setBusy(false);
     }
   }
@@ -296,7 +305,7 @@ export default function App() {
     };
   })();
 
-  const scoreShown = phase === "idle" ? "—" : phase === "dead" || phase === "settling" ? "sealed" : String(score);
+  const scoreShown = formatRunningScore(phase, score, decrypting);
   const mines = result ? popcount(result.board) : null;
   const canCash = phase === "playing" && steps > 0 && !busy;
   const working = sealing || phase === "settling";
@@ -410,7 +419,7 @@ export default function App() {
                   <dd className={`num${scoreShown === "sealed" ? " sealed" : ""}`} key={scoreShown}>
                     {scoreShown}
                   </dd>
-                  <small>{phase === "settled" ? "verified" : "only you can read"}</small>
+                  <small>{phase === "settled" ? "verified" : decrypting ? "reading ciphertext" : "only you can read"}</small>
                 </div>
                 <div>
                   <dt>Next</dt>
@@ -464,9 +473,7 @@ export default function App() {
                       ? "Settling…"
                       : phase === "dead"
                         ? "Reveal and verify"
-                        : steps === 0
-                          ? "Cash out"
-                          : `Cash out ${score}`}
+                        : formatCashOutLabel(score, decrypting, steps)}
                   </button>
                   {phase !== "settling" && (
                     <button

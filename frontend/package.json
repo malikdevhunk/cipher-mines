@@ -7,7 +7,8 @@
     "abi": "node scripts/export-abi.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/post-build.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npx --yes tsx --test src/engine/score.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/martian-mono": "^5.3.0",

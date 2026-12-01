@@ -1,6 +1,7 @@
 import { BrowserProvider, Contract, type Eip1193Provider, type JsonRpcSigner } from "ethers";
 import abi from "../abi.json";
 import { CONTRACT_ADDRESS, EXPLORER, SEPOLIA_CHAIN_ID, type Risk } from "../config";
+import { waitForConsistentOpen } from "./score";
 import type { GameEngine, LeaderRow, Logger, Settlement, StepResult } from "./types";
 
 declare global {
@@ -41,6 +42,10 @@ export async function createChainEngine(log: Logger): Promise<GameEngine> {
 
   // One EIP-712 signature per session authorises user-decryption of this contract's handles.
   let session: { pub: string; priv: string; sig: string; start: number } | null = null;
+  let localRisk: Risk = 1;
+  let localSteps = 0;
+  let localScore = 0;
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
   async function decrypt(handles: string[]) {
     if (!session) {
       const kp = fhe.generateKeypair();
@@ -82,23 +87,67 @@ export async function createChainEngine(log: Logger): Promise<GameEngine> {
       if (Number(r.status) !== 1) return null;
       const opened: number[] = [];
       for (let i = 0; i < 25; i++) if ((Number(r.opened) >>> i) & 1) opened.push(i);
-      if (opened.length === 0) return { risk: Number(r.risk) as Risk, opened, alive: true, score: 0 };
+      localRisk = Number(r.risk) as Risk;
+      if (opened.length === 0) {
+        localSteps = 0;
+        localScore = 0;
+        return { risk: localRisk, opened, alive: true, score: 0 };
+      }
       const h = await game.getHandles(account);
       const [alive, score] = await decrypt([h.alive, h.score]);
-      return { risk: Number(r.risk) as Risk, opened, alive: Boolean(alive), score: Number(score) };
+      localSteps = opened.length;
+      localScore = Number(score);
+      return { risk: localRisk, opened, alive: Boolean(alive), score: localScore };
     },
     async start(risk) {
       await send("startRound", game.startRound(risk));
+      localRisk = risk;
+      localSteps = 0;
+      localScore = 0;
       const h = await game.getHandles(account);
       log({ kind: "fhe", text: `board sealed · ${short(h.board)}` });
       return { boardHandle: h.board as string };
     },
     async open(cell): Promise<StepResult> {
+      const before = await game.getHandles(account);
       await send(`openCell(${cell})`, game.openCell(cell));
-      const h = await game.getHandles(account);
-      log({ kind: "fhe", text: `outcome ebool ${short(h.lastHit)}` });
-      const [hit, alive, score] = await decrypt([h.lastHit, h.alive, h.score]);
-      return { cell, hit: Boolean(hit), alive: Boolean(alive), score: Number(score), handle: h.lastHit };
+      const input = {
+        prevScoreHandle: before.score as string,
+        prevLastHitHandle: before.lastHit as string,
+        prevScore: localScore,
+        risk: localRisk,
+        stepsAfter: localSteps + 1,
+      };
+      const resolved = await waitForConsistentOpen({
+        input,
+        attempts: 8,
+        sleep,
+        async read() {
+          const h = await game.getHandles(account);
+          const [hit, alive, score] = await decrypt([h.lastHit, h.alive, h.score]);
+          return {
+            scoreHandle: h.score as string,
+            lastHitHandle: h.lastHit as string,
+            hit: Boolean(hit),
+            alive: Boolean(alive),
+            score: Number(score),
+          };
+        },
+      });
+      const after = await game.getHandles(account);
+      log({ kind: "fhe", text: `outcome ebool ${short(after.lastHit)}` });
+      if (resolved.usedCumulative) {
+        log({ kind: "info", text: "score ciphertext lagged · showing the cumulative total" });
+      }
+      localSteps += 1;
+      localScore = resolved.score;
+      return {
+        cell,
+        hit: resolved.hit,
+        alive: resolved.alive,
+        score: resolved.score,
+        handle: after.lastHit as string,
+      };
     },
     async cashOut(onPhase): Promise<Settlement> {
       onPhase("request");
