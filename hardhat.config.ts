@@ -80,6 +80,9 @@ const config: HardhatUserConfig = {
       accounts: sepoliaAccounts(),
       chainId: 11155111,
       url: SEPOLIA_RPC_URL,
+      // Sepolia eth_gasPrice is often a few wei, but inclusion tips are ~0.1–0.2 gwei.
+      // 1 gwei stays cheap (a 2.5M-gas deploy is 0.0025 ETH) and avoids stuck txs.
+      gasPrice: 1_000_000_000,
     },
   },
   paths: {

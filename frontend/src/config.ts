@@ -1,5 +1,7 @@
-/** Sepolia deployment. Set VITE_CONTRACT_ADDRESS at build time once the contract is deployed. */
-export const CONTRACT_ADDRESS: string = (import.meta.env.VITE_CONTRACT_ADDRESS as string | undefined) ?? "";
+/** Sepolia deployment. VITE_CONTRACT_ADDRESS overrides this at build time if set. */
+export const CONTRACT_ADDRESS: string =
+  ((import.meta.env.VITE_CONTRACT_ADDRESS as string | undefined) ?? "").trim() ||
+  "0x092001A9893F041ed811D602faF73064F039B544";
 export const SEPOLIA_CHAIN_ID = 11155111;
 export const EXPLORER = "https://sepolia.etherscan.io";
 export const REPO_URL = "https://github.com/malikdevhunk/cipher-mines";

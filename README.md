@@ -96,15 +96,25 @@ The practice table runs the same rules in the browser so anyone can try the game
 labelled as off-chain. With `VITE_CONTRACT_ADDRESS` set, "Play on Sepolia" connects a wallet, uses the relayer SDK for
 user decryption (one EIP-712 signature per session) and public decryption, and settles on-chain.
 
+## Live on Sepolia
+
+- App: https://malikdevhunk.github.io/cipher-mines/
+- Contract:
+  [`0x092001A9893F041ed811D602faF73064F039B544`](https://sepolia.etherscan.io/address/0x092001A9893F041ed811D602faF73064F039B544)
+- Deploy transaction:
+  [`0x5f5a4bcb…e809`](https://sepolia.etherscan.io/tx/0x5f5a4bcb2250fc24e78808b938dfbaab6c10dd636c1da8c5798798de6ff2e809)
+- A full round (start, three safe cells, cash out, KMS settle) was verified on-chain. See
+  [docs/SEPOLIA.md](docs/SEPOLIA.md).
+
 ## Deploy to Sepolia
 
 See [docs/SEPOLIA.md](docs/SEPOLIA.md).
 
 ```bash
-npx hardhat vars set MNEMONIC
-npx hardhat vars set INFURA_API_KEY
+export ZAMA_WALLET_KEY_FILE=/absolute/path/to/keyfile
+npm run compile
 npm run deploy:sepolia
-npx hardhat --network sepolia mines:play
+npx hardhat --network sepolia mines:play --risk 1 --cells 12,6,18
 ```
 
 ## Contract API
