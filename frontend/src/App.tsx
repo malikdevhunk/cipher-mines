@@ -692,12 +692,11 @@ export default function App() {
             <a href="https://saddammalik.com" target="_blank" rel="noreferrer">
               Saddam Malik<span className="sr"> (opens in a new tab)</span>
             </a>
-            . Built on the Zama Protocol.
+            {" "}· Built on Zama Protocol
           </p>
           <p className="foot-disclaimer">
-            This project is not audited, endorsed or operated by Zama. Use at your own risk.
+            Independent hackathon project, not affiliated with Zama.
           </p>
-          <p className="foot-note">“Cipher Mines” and its mark are not covered by the code license.</p>
         </div>
         <span className="foot-links">
           <a href="#how">How it works</a>

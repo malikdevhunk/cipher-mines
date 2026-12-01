@@ -1069,8 +1069,7 @@ h2 {
 .foot-copy p {
   margin: 0;
 }
-.foot-disclaimer,
-.foot-note {
+.foot-disclaimer {
   color: var(--muted);
 }
 .foot-links {
